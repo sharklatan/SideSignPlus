@@ -33,6 +33,7 @@ public extension DeveloperPortal {
             "pbe": false,
             "prkgen": true,
             "svct": customHeaders.grandSlam.service,
+            "capp": "Xcode",
             "loc": anisetteData.locale,
             "X-Apple-Locale": anisetteData.locale,
             "X-Apple-I-MD": anisetteData.oneTimePassword,
@@ -317,13 +318,19 @@ public extension DeveloperPortal {
         request.httpMethod = "POST"
         request.httpBody = plistData
 
-        let headers: [String: String] = [
+        let operation = requestParameters["o"] as? String
+        let appHeaders: [String: String] = (operation == "init" || operation == "complete") ? [
+            "X-Apple-Client-App-Name": "Xcode",
+            "X-Apple-I-Client-Bundle-Id": "com.apple.dt.Xcode",
+        ] : [:]
+        var headers: [String: String] = [
             "Content-Type": "text/x-xml-plist",
             "X-MMe-Client-Info": anisetteData.clientInfo,
             "Accept": "*/*",
             "User-Agent": anisetteData.userAgent,
             "Connection": "close"
         ]
+        for (key, value) in appHeaders { headers[key] = value }
         headers.forEach { request.setValue($1, forHTTPHeaderField: $0) }
 
         if let allHeaders = request.allHTTPHeaderFields {
