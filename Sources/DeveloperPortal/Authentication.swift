@@ -328,7 +328,8 @@ public extension DeveloperPortal {
             "X-MMe-Client-Info": anisetteData.clientInfo,
             "Accept": "*/*",
             "User-Agent": anisetteData.userAgent,
-            "Connection": "close"
+            "Connection": "close",
+            "X-Apple-I-SRL-NO": "C02000000000"
         ]
         for (key, value) in appHeaders { headers[key] = value }
         headers.forEach { request.setValue($1, forHTTPHeaderField: $0) }
@@ -925,7 +926,8 @@ public extension DeveloperPortal {
             "X-Apple-I-Client-Time": a.clientTime,
             "X-Apple-Locale": a.locale,
             "X-Apple-I-TimeZone": a.timeZone,
-            "Connection": "close"
+            "Connection": "close",
+            "X-Apple-I-SRL-NO": "C02000000000"
         ]
         headers.forEach { request.setValue($1, forHTTPHeaderField: $0) }
         return request
