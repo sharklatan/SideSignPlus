@@ -27,6 +27,8 @@ public extension DeveloperPortal {
         debugLog("[SideSign] Starting authenticate...")
         verboseLog("[SideSign] Authenticating Apple ID: \(sanitizedAppleID)")
 
+        let serialNumber = anisetteData.serialNumber.trimmingCharacters(in: .whitespacesAndNewlines)
+        let resolvedSerial = (serialNumber.isEmpty || serialNumber == "0") ? "C02000000000" : serialNumber
         let clientDictionary: [String: any Sendable] = [
             "bootstrap": true,
             "icscrec": true,
@@ -41,7 +43,7 @@ public extension DeveloperPortal {
             "X-Mme-Device-Id": anisetteData.deviceID,
             "X-Apple-I-MD-LU": anisetteData.localUserID,
             "X-Apple-I-MD-RINFO": anisetteData.routingInfo,
-            "X-Apple-I-SRL-NO": anisetteData.serialNumber,
+            "X-Apple-I-SRL-NO": resolvedSerial,
             "X-Apple-I-Client-Time": anisetteData.clientTime,
             "X-Apple-I-TimeZone": anisetteData.timeZone
         ]
