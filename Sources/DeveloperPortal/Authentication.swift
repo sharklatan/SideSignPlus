@@ -381,6 +381,8 @@ public extension DeveloperPortal {
                 throw DeveloperPortalError.appSpecificPasswordRequired(cause: errorDesc)
             case GrandSlamAuthErrorCodes.incorrectVerificationCode:
                 throw DeveloperPortalError.incorrectVerificationCode(cause: errorDesc)
+            case GrandSlamAuthErrorCodes.environmentMismatch:
+                throw DeveloperPortalError.environmentMismatch(cause: errorDesc)
             default:
                 throw ServerError.underlyingError(code: errorCode, message: errorDesc ?? "Authentication failed")
             }
@@ -924,11 +926,17 @@ public extension DeveloperPortal {
             "X-MMe-Client-Info": a.clientInfo,
             "X-Apple-I-MD-LU": a.localUserID,
             "X-Apple-I-MD-RINFO": a.routingInfo,
-            "X-Apple-I-SRL-NO": a.serialNumber,
+            // FIX 2026-12-28 (dSYM 9a55c848, EXC_BREAKPOINT en Dictionary.dictionaryLiteral
+            // al elegir "Text Message (SMS)"): "X-Apple-I-SRL-NO" estaba duplicada en este
+            // literal (a.serialNumber aqui y "C02000000000" mas abajo) y el runtime Swift
+            // hacia trap. Se comenta la linea original en vez de borrarla para poder
+            // alternar entre el serial sintetico del servidor y el fijo:
+            // "X-Apple-I-SRL-NO": a.serialNumber,
             "X-Apple-I-Client-Time": a.clientTime,
             "X-Apple-Locale": a.locale,
             "X-Apple-I-TimeZone": a.timeZone,
             "Connection": "close",
+            // Valor fijo activo (serial Mac ADI C02000000000); unica clave activa en este literal.
             "X-Apple-I-SRL-NO": "C02000000000"
         ]
         headers.forEach { request.setValue($1, forHTTPHeaderField: $0) }
