@@ -36,7 +36,6 @@ public enum DeveloperPortalError: Error, LocalizedError, Sendable {
     case tooManyAttempts(cause: String)
     case accountRepairRequired(url: URL?, message: String)
     case invalid2FAResponse(cause: String? = nil)
-    case environmentMismatch(cause: String? = nil)
 
     public var errorDescription: String? {
         switch self {
@@ -67,7 +66,6 @@ public enum DeveloperPortalError: Error, LocalizedError, Sendable {
         case .tooManyCertificates(let cause):                   return "Maximum number of certificates reached: \(cause)"
         case .accountRepairRequired(_, let message):            return message.isEmpty ? Constants.defaultAccountRepairMessage : message
         case .invalid2FAResponse(let cause):                    return cause ?? "Invalid two-factor authentication response."
-        case .environmentMismatch(let cause):                   return cause ?? "This action could not be completed due to possible environment mismatch. (-29004)"
         }
     }
 }
