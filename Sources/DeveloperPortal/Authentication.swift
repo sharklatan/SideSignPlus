@@ -27,8 +27,10 @@ public extension DeveloperPortal {
         debugLog("[SideSign] Starting authenticate...")
         verboseLog("[SideSign] Authenticating Apple ID: \(sanitizedAppleID)")
 
-        let serialNumber = anisetteData.serialNumber.trimmingCharacters(in: .whitespacesAndNewlines)
-        let resolvedSerial = (serialNumber.isEmpty || serialNumber == "0") ? "C02000000000" : serialNumber
+        // Match iLoader/isideload: GrandSlam HTTP carries the fixed SRL header;
+        // its cpd does not duplicate or derive an SRL value from the opaque ADI.
+        // let serialNumber = anisetteData.serialNumber.trimmingCharacters(in: .whitespacesAndNewlines)
+        // let resolvedSerial = (serialNumber.isEmpty || serialNumber == "0") ? "C02000000000" : serialNumber
         let clientDictionary: [String: any Sendable] = [
             "bootstrap": true,
             "icscrec": true,
@@ -43,7 +45,8 @@ public extension DeveloperPortal {
             "X-Mme-Device-Id": anisetteData.deviceID,
             "X-Apple-I-MD-LU": anisetteData.localUserID,
             "X-Apple-I-MD-RINFO": anisetteData.routingInfo,
-            "X-Apple-I-SRL-NO": resolvedSerial,
+            // iLoader supplies SRL in GrandSlam HTTP headers, not cpd.
+            // "X-Apple-I-SRL-NO": resolvedSerial,
             "X-Apple-I-Client-Time": anisetteData.clientTime,
             "X-Apple-I-TimeZone": anisetteData.timeZone
         ]
@@ -320,22 +323,26 @@ public extension DeveloperPortal {
         request.httpMethod = "POST"
         request.httpBody = plistData
 
-        let operation = requestParameters["o"] as? String
-        let appHeaders: [String: String] = (operation == "init" || operation == "complete") ? [
-            "X-Apple-Client-App-Name": "Xcode",
-            "X-Apple-I-Client-Bundle-Id": "com.apple.dt.Xcode",
-        ] : [:]
+        // iLoader sends these Xcode identity headers on all GrandSlam requests.
+        // Previous init/complete-only condition is retained here for reference:
+        // let operation = requestParameters["o"] as? String
+        // let appHeaders: [String: String] = (operation == "init" || operation == "complete") ? [
+        //     "X-Apple-Client-App-Name": "Xcode",
+        //     "X-Apple-I-Client-Bundle-Id": "com.apple.dt.Xcode",
+        // ] : [:]
         var headers: [String: String] = [
             "Content-Type": "text/x-xml-plist",
             "X-MMe-Client-Info": anisetteData.clientInfo,
             "Accept": "*/*",
             "User-Agent": anisetteData.userAgent,
+            "X-Apple-Client-App-Name": "Xcode",
+            "X-Apple-I-Client-Bundle-Id": "com.apple.dt.Xcode",
             "X-Xcode-Version": "27.0 (27A5218g)",
             "X-Apple-App-Info": "com.apple.gs.xcode.auth",
             "Connection": "close",
             "X-Apple-I-SRL-NO": "C02000000000",
         ]
-        for (key, value) in appHeaders { headers[key] = value }
+        // for (key, value) in appHeaders { headers[key] = value }
         headers.forEach { request.setValue($1, forHTTPHeaderField: $0) }
 
         if let allHeaders = request.allHTTPHeaderFields {
@@ -371,6 +378,8 @@ public extension DeveloperPortal {
             throw ServerError.missingKey(key: "Status", jsonPayload: rawStr)
         }
 
+        // iLoader/isideload treats HSC 434 as a request to resync the same ADI,
+        // not as -29004 and not as a reason to rotate its identifier.
         let hsc = status["hsc"] as? Int
         if hsc == 434 {
             let sim: String?
@@ -929,14 +938,18 @@ public extension DeveloperPortal {
 
         var request = URLRequest(url: url)
         let a = context.anisetteData
-        let h = customHeaders
+        // Previous implementation used customized developerServices UA and the
+        // caller's Xcode version; iLoader parity uses the server profile and Xcode 27.
+        // let h = customHeaders
         let headers: [String: String] = [
             "Accept": "application/x-buddyml",
             "Accept-Language": "en-us",
             "Content-Type": "application/x-plist",
-            "User-Agent": h.developerServices.userAgent,
-            "X-Apple-App-Info": h.grandSlam.authApp,
-            "X-Xcode-Version": context.xcodeVersion,
+            "User-Agent": a.userAgent,
+            "X-Apple-Client-App-Name": "Xcode",
+            "X-Apple-I-Client-Bundle-Id": "com.apple.dt.Xcode",
+            "X-Apple-App-Info": "com.apple.gs.xcode.auth",
+            "X-Xcode-Version": "27.0 (27A5218g)",
             "X-Apple-Identity-Token": encodedIdentityToken,
             "X-Apple-I-MD": a.oneTimePassword,
             "X-Apple-I-MD-M": a.machineID,
@@ -944,17 +957,33 @@ public extension DeveloperPortal {
             "X-MMe-Client-Info": a.clientInfo,
             "X-Apple-I-MD-LU": a.localUserID,
             "X-Apple-I-MD-RINFO": a.routingInfo,
+            // iLoader uses the same fixed SRL on its GrandSlam HTTP requests.
+            "X-Apple-I-SRL-NO": "C02000000000",
+            // Historical ADI-resolved behavior retained for traceability:
             // Serial resuelto por el ADI del servidor (X-Apple-I-SRL-NO); unica clave activa.
-            "X-Apple-I-SRL-NO": a.serialNumber,
-            "X-Apple-I-Client-Time": a.clientTime,
-            "X-Apple-Locale": a.locale,
-            "X-Apple-I-TimeZone": a.timeZone,
-            "Connection": "close",
+            // "X-Apple-I-SRL-NO": a.serialNumber,
+            // Original duplicate-key crash comment retained verbatim; the fixed SRL now
+            // appears only once above, following iLoader's current request headers:
             // FIX 2026-12-28 (dSYM 9a55c848, EXC_BREAKPOINT en Dictionary.dictionaryLiteral
             // al elegir "Text Message (SMS)"): "X-Apple-I-SRL-NO" estaba duplicada en este
             // literal. Se comenta el valor fijo en vez de borrarlo; el serial lo resuelve
             // el propio ADI (a.serialNumber) para mantener coherencia con el aprovisionamiento:
             // "X-Apple-I-SRL-NO": "C02000000000"
+            "X-Apple-I-Client-Time": a.clientTime,
+            "X-Apple-Locale": a.locale,
+            "X-Apple-I-TimeZone": a.timeZone,
+            "Connection": "close",
+            // Original comment heading retained verbatim for history:
+            // FIX 2026-12-28 (dSYM 9a55c848, EXC_BREAKPOINT en Dictionary.dictionaryLiteral
+            // HISTORICAL FIX 2026-12-28 (dSYM 9a55c848, EXC_BREAKPOINT en Dictionary.dictionaryLiteral
+            // al elegir "Text Message (SMS)"): "X-Apple-I-SRL-NO" estaba duplicada en este
+            // FIX 2026-12-28 (dSYM 9a55c848, EXC_BREAKPOINT en Dictionary.dictionaryLiteral
+            // literal. Se comenta el valor fijo en vez de borrarlo; el serial lo resuelve
+            // el propio ADI (a.serialNumber) para mantener coherencia con el aprovisionamiento:
+            // La nota original decía que el serial lo resolvía a.serialNumber; se conserva
+            // como historial, pero el request actual sigue iLoader con C020.
+            // "X-Apple-I-SRL-NO": "C02000000000"
+            // La única clave activa es la fija de iLoader en la parte superior del literal.
         ]
         headers.forEach { request.setValue($1, forHTTPHeaderField: $0) }
         return request
