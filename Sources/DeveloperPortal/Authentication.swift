@@ -330,8 +330,10 @@ public extension DeveloperPortal {
             "X-MMe-Client-Info": anisetteData.clientInfo,
             "Accept": "*/*",
             "User-Agent": anisetteData.userAgent,
+            "X-Xcode-Version": "27.0 (27A5218g)",
+            "X-Apple-App-Info": "com.apple.gs.xcode.auth",
             "Connection": "close",
-            "X-Apple-I-SRL-NO": "C02000000000"
+            "X-Apple-I-SRL-NO": "C02000000000",
         ]
         for (key, value) in appHeaders { headers[key] = value }
         headers.forEach { request.setValue($1, forHTTPHeaderField: $0) }
@@ -367,6 +369,22 @@ public extension DeveloperPortal {
             let rawStr = prettyJSONString(from: responseDictionary)
             debugLog("[SideSign] Auth endpoint response missing 'Status': \(rawStr)")
             throw ServerError.missingKey(key: "Status", jsonPayload: rawStr)
+        }
+
+        let hsc = status["hsc"] as? Int
+        if hsc == 434 {
+            let sim: String?
+            if let simData = status["X-Apple-I-MD-DATA"] as? Data {
+                sim = simData.base64EncodedString()
+            } else if let simString = status["X-Apple-I-MD-DATA"] as? String {
+                sim = simString
+            } else {
+                sim = nil
+            }
+            if let sim, !sim.isEmpty {
+                debugLog("[SideSign] Apple requested Anisette resync (hsc 434)")
+                throw DeveloperPortalError.anisetteResyncRequired(sim: sim)
+            }
         }
 
         let errorCode = status["ec"] as? Int ?? 0
