@@ -170,6 +170,7 @@ public enum GrandSlamAuthErrorCodes {
     public static let tooManyCodesRequested               = -20102
     public static let tooManyAttempts                     = -21668
     public static let rateLimited                         = -22411
+    public static let environmentMismatch                 = -29004
 }
 
 public enum DeveloperPortalResultCodes {

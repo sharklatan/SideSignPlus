@@ -381,6 +381,8 @@ public extension DeveloperPortal {
                 throw DeveloperPortalError.appSpecificPasswordRequired(cause: errorDesc)
             case GrandSlamAuthErrorCodes.incorrectVerificationCode:
                 throw DeveloperPortalError.incorrectVerificationCode(cause: errorDesc)
+            case GrandSlamAuthErrorCodes.environmentMismatch:
+                throw DeveloperPortalError.environmentMismatch(cause: errorDesc)
             default:
                 throw ServerError.underlyingError(code: errorCode, message: errorDesc ?? "Authentication failed")
             }
